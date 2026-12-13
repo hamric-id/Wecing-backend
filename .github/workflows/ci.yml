@@ -53,7 +53,10 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
 
           script: |
+            set -e
             cd ~/domains/${{ secrets.DOMAIN }}/nodeapps/backend
             git pull origin main
-            npm ci --production
+            npm ci --omit=dev
+            MYSQL_PWD='${{ secrets.DB_PASSWORD }}' mysql -h 127.0.0.1 -u "${{ secrets.DB_USER }}" "${{ secrets.DB_NAME }}" < sql/init.sql
+            mkdir -p tmp
             touch tmp/restart.txt
