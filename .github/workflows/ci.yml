@@ -1,4 +1,4 @@
-name: Wecing Backend CI
+name: Wecing Backend CI/CD
 
 on:
   push:
@@ -17,11 +17,11 @@ jobs:
       NODE_ENV: test
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
-      DB_USER: root
-      DB_PASSWORD: 72391246p
-      DB_NAME: mobile_auth_api
+      DB_USER: ${{ secrets.DB_NAME_MOBILE_AUTH_API}}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_NAME: ${{ secrets.DB_NAME_MOBILE_AUTH_API}}
       ACCESS_TOKEN_SECRET: ACCESS_TOKEN_SECRET
-      REFRESH_TOKEN_SECRET: ACCESS_TOKEN_SECRET
+      REFRESH_TOKEN_SECRET: REFRESH_TOKEN_SECRET
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -37,3 +37,23 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.HOST_IP }}
+          username: ${{ secrets.HOST_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+          script: |
+            cd ~/domains/${{ secrets.DOMAIN }}/nodeapps/backend
+            git pull origin main
+            npm ci --production
+            touch tmp/restart.txt
