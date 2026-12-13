@@ -17,9 +17,9 @@ jobs:
       NODE_ENV: test
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
-      DB_USER: ${{ secrets.DB_NAME_MOBILE_AUTH_API}}
+      DB_USER: ${{ secrets.DB_NAME_GMAIL_AUTH_API}}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-      DB_NAME: ${{ secrets.DB_NAME_MOBILE_AUTH_API}}
+      DB_NAME: ${{ secrets.DB_NAME_GMAIL_AUTH_API}}
       ACCESS_TOKEN_SECRET: ACCESS_TOKEN_SECRET
       REFRESH_TOKEN_SECRET: REFRESH_TOKEN_SECRET
     steps:
@@ -57,6 +57,6 @@ jobs:
             cd ~/domains/${{ secrets.DOMAIN }}/nodeapps/backend
             git pull origin main
             npm ci --omit=dev
-            MYSQL_PWD='${{ secrets.DB_PASSWORD }}' mysql -h 127.0.0.1 -u "${{ secrets.DB_USER }}" "${{ secrets.DB_NAME }}" < sql/init.sql
+            MYSQL_PWD='${{ secrets.DB_PASSWORD }}' mysql -h 127.0.0.1 -u "${{ secrets.DB_GMAIL_AUTH_API }}" "${{ secrets.DB_GMAIL_AUTH_API }}" < sql/init.sql
             mkdir -p tmp
             touch tmp/restart.txt
