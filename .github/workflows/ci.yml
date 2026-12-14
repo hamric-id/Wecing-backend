@@ -45,6 +45,11 @@ jobs:
     if: github.ref == 'refs/heads/main'
 
     steps:
+      - name: Print GitHub Actions runner IP
+        run: |
+          RUNNER_IP=$(curl -4 -sS https://api.ipify.org || curl -4 -sS https://checkip.amazonaws.com)
+          echo "GitHub Actions Runner IP: ${RUNNER_IP}"
+          date -u +"%Y-%m-%d %H:%M:%S UTC"
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
         with:
