@@ -160,5 +160,22 @@ export function createAuthService({
       await refreshTokenRepo.revokeByTokenHash(tokenHash);
       return { loggedOut: true };
     },
+
+    async getCurrentUser(userId) {
+      if (!userId) {
+        throw new AppError(401, 'Invalid access token');
+      }
+
+      const user = await userRepo.findById(userId);
+      if (!user) {
+        throw new AppError(401, 'User account not found');
+      }
+
+      return {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+      };
+    },
   };
 }
