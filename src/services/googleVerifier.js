@@ -16,6 +16,7 @@ export async function verifyGoogleIdToken(idToken) {
   return {
     email: payload.email,
     name: payload.name || null,
+    avatarUrl: payload.picture || null,
     sub: payload.sub,
   };
 }

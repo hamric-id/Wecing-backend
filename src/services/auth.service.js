@@ -75,6 +75,15 @@ export function createAuthService({
   config = env.auth,
   now = () => new Date(),
 } = {}) {
+  function formatUser(user) {
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      avatarUrl: user.avatar_url ?? null,
+    };
+  }
+
   async function issueSessionTokens(user) {
     const accessToken = signAccessToken(
       { sub: user.id, email: user.email },
@@ -96,11 +105,7 @@ export function createAuthService({
       accessToken,
       refreshToken: rawRefreshToken,
       expiresIn: 900,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-      },
+      user: formatUser(user),
     };
   }
 
@@ -123,6 +128,7 @@ export function createAuthService({
         user = await userRepo.createGoogleUser({
           email: googleProfile.email,
           name: googleProfile.name || null,
+          avatarUrl: googleProfile.avatarUrl || null,
           providerUserId: googleProfile.sub || null,
         });
       }
@@ -171,11 +177,7 @@ export function createAuthService({
         throw new AppError(401, 'User account not found');
       }
 
-      return {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-      };
+      return formatUser(user);
     },
   };
 }

@@ -7,6 +7,7 @@ describe('UserRepository', () => {
       id: 7,
       email: 'hamzah@example.com',
       name: 'Hamzah',
+      avatar_url: 'https://example.com/avatar.png',
       auth_provider: 'google',
       provider_user_id: 'sub-123',
       created_at: '2026-12-13T00:00:00.000Z',
@@ -34,5 +35,38 @@ describe('UserRepository', () => {
     const user = await repo.findByEmail('missing@example.com');
 
     expect(user).toBeNull();
+  });
+
+  it('inserts avatar_url when creating a Google user', async () => {
+    const createdRow = {
+      id: 8,
+      email: 'new@example.com',
+      name: 'New User',
+      avatar_url: 'https://example.com/new.png',
+      auth_provider: 'google',
+      provider_user_id: 'sub-456',
+      created_at: '2026-12-13T00:00:00.000Z',
+    };
+    const fakeDb = {
+      query: vi
+        .fn()
+        .mockResolvedValueOnce([{ insertId: 8 }])
+        .mockResolvedValueOnce([[createdRow]]),
+    };
+
+    const repo = createUserRepository(fakeDb);
+    const user = await repo.createGoogleUser({
+      email: 'new@example.com',
+      name: 'New User',
+      avatarUrl: 'https://example.com/new.png',
+      providerUserId: 'sub-456',
+    });
+
+    expect(fakeDb.query).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('INSERT INTO users (email, name, avatar_url, auth_provider, provider_user_id)'),
+      ['new@example.com', 'New User', 'https://example.com/new.png', 'sub-456']
+    );
+    expect(user).toEqual(createdRow);
   });
 });
