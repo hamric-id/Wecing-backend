@@ -35,7 +35,8 @@ export function createAuthController(authService = createAuthService({ googleVer
 
     async me(req, res, next) {
       try {
-        res.status(200).json({ user: req.user });
+        const user = await authService.getCurrentUser(req.user.id);
+        res.status(200).json({ user });
       } catch (err) {
         next(err);
       }

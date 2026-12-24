@@ -113,4 +113,65 @@ describe('AuthService', () => {
     );
     expect(res).toEqual({ loggedOut: true });
   });
+
+  it('returns id, email, and name for getCurrentUser', async () => {
+    const userRepo = {
+      findById: vi.fn().mockResolvedValue({
+        id: 1,
+        email: 'user@gmail.com',
+        name: 'User Name',
+        auth_provider: 'google',
+        provider_user_id: 'sub-1',
+        created_at: '2026-12-13T00:00:00.000Z',
+      }),
+      findByEmail: vi.fn(),
+      createGoogleUser: vi.fn(),
+    };
+    const refreshTokenRepo = {
+      create: vi.fn(),
+      findActiveByTokenHash: vi.fn(),
+      revokeByTokenHash: vi.fn(),
+      revokeAllForUser: vi.fn(),
+    };
+
+    const service = createAuthService({
+      userRepo,
+      refreshTokenRepo,
+      config: testConfig,
+    });
+
+    const user = await service.getCurrentUser(1);
+
+    expect(userRepo.findById).toHaveBeenCalledWith(1);
+    expect(user).toEqual({
+      id: 1,
+      email: 'user@gmail.com',
+      name: 'User Name',
+    });
+  });
+
+  it('throws 401 when getCurrentUser cannot find the user', async () => {
+    const userRepo = {
+      findById: vi.fn().mockResolvedValue(null),
+      findByEmail: vi.fn(),
+      createGoogleUser: vi.fn(),
+    };
+    const refreshTokenRepo = {
+      create: vi.fn(),
+      findActiveByTokenHash: vi.fn(),
+      revokeByTokenHash: vi.fn(),
+      revokeAllForUser: vi.fn(),
+    };
+
+    const service = createAuthService({
+      userRepo,
+      refreshTokenRepo,
+      config: testConfig,
+    });
+
+    await expect(service.getCurrentUser(999)).rejects.toMatchObject({
+      statusCode: 401,
+      message: 'User account not found',
+    });
+  });
 });
