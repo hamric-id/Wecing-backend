@@ -17,11 +17,12 @@ function createTestApp() {
     async findByEmail(email) {
       return users.find((u) => u.email === email) || null;
     },
-    async createGoogleUser({ email, name, providerUserId }) {
+    async createGoogleUser({ email, name, avatarUrl, providerUserId }) {
       const user = {
         id: users.length + 1,
         email,
         name: name || null,
+        avatar_url: avatarUrl || null,
         auth_provider: 'google',
         provider_user_id: providerUserId || null,
       };
@@ -69,7 +70,12 @@ function createTestApp() {
 
   const googleVerifier = async (idToken) => {
     if (idToken === 'valid-google-token') {
-      return { email: 'mobile@gmail.com', name: 'Mobile Dev', sub: 'sub-999' };
+      return {
+        email: 'mobile@gmail.com',
+        name: 'Mobile Dev',
+        avatarUrl: 'https://example.com/mobile.png',
+        sub: 'sub-999',
+      };
     }
     return null;
   };
@@ -105,7 +111,12 @@ describe('Auth Routes Integration', () => {
     expect(loginRes.status).toBe(200);
     expect(loginRes.body.accessToken).toBeTruthy();
     expect(loginRes.body.refreshToken).toBeTruthy();
-    expect(loginRes.body.user.email).toBe('mobile@gmail.com');
+    expect(loginRes.body.user).toEqual({
+      id: loginRes.body.user.id,
+      email: 'mobile@gmail.com',
+      name: 'Mobile Dev',
+      avatarUrl: 'https://example.com/mobile.png',
+    });
 
     // 2. Protected route with Bearer access token
     const meRes = await request(testApp)
@@ -117,6 +128,7 @@ describe('Auth Routes Integration', () => {
       id: loginRes.body.user.id,
       email: 'mobile@gmail.com',
       name: 'Mobile Dev',
+      avatarUrl: 'https://example.com/mobile.png',
     });
 
     // 3. Refresh session
@@ -127,6 +139,12 @@ describe('Auth Routes Integration', () => {
     expect(refreshRes.status).toBe(200);
     expect(refreshRes.body.accessToken).toBeTruthy();
     expect(refreshRes.body.refreshToken).not.toBe(loginRes.body.refreshToken);
+    expect(refreshRes.body.user).toEqual({
+      id: loginRes.body.user.id,
+      email: 'mobile@gmail.com',
+      name: 'Mobile Dev',
+      avatarUrl: 'https://example.com/mobile.png',
+    });
 
     // 4. Logout revokes new refresh token
     const logoutRes = await request(testApp)

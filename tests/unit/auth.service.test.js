@@ -12,6 +12,7 @@ describe('AuthService', () => {
       id: 1,
       email: 'newuser@gmail.com',
       name: 'New User',
+      avatar_url: 'https://example.com/avatar.png',
     };
 
     const userRepo = {
@@ -30,6 +31,7 @@ describe('AuthService', () => {
     const googleVerifier = vi.fn().mockResolvedValue({
       email: 'newuser@gmail.com',
       name: 'New User',
+      avatarUrl: 'https://example.com/avatar.png',
       sub: 'google-123',
     });
 
@@ -45,7 +47,14 @@ describe('AuthService', () => {
     expect(userRepo.createGoogleUser).toHaveBeenCalledWith({
       email: 'newuser@gmail.com',
       name: 'New User',
+      avatarUrl: 'https://example.com/avatar.png',
       providerUserId: 'google-123',
+    });
+    expect(session.user).toEqual({
+      id: 1,
+      email: 'newuser@gmail.com',
+      name: 'New User',
+      avatarUrl: 'https://example.com/avatar.png',
     });
     expect(session.accessToken).toBeTruthy();
     expect(session.refreshToken).toBeTruthy();
@@ -58,7 +67,12 @@ describe('AuthService', () => {
   it('rotates refresh token on valid refreshSession call', async () => {
     const rawOldToken = 'old-refresh-token-value';
     const userRepo = {
-      findById: vi.fn().mockResolvedValue({ id: 1, email: 'user@gmail.com', name: 'User' }),
+      findById: vi.fn().mockResolvedValue({
+        id: 1,
+        email: 'user@gmail.com',
+        name: 'User',
+        avatar_url: 'https://example.com/user.png',
+      }),
       findByEmail: vi.fn(),
       createGoogleUser: vi.fn(),
     };
@@ -85,6 +99,12 @@ describe('AuthService', () => {
     expect(refreshTokenRepo.revokeByTokenHash).toHaveBeenCalledWith(hashToken(rawOldToken));
     expect(refreshTokenRepo.create).toHaveBeenCalledOnce();
     expect(rotated.refreshToken).not.toBe(rawOldToken);
+    expect(rotated.user).toEqual({
+      id: 1,
+      email: 'user@gmail.com',
+      name: 'User',
+      avatarUrl: 'https://example.com/user.png',
+    });
   });
 
   it('revokes refresh token on logout', async () => {
@@ -114,12 +134,13 @@ describe('AuthService', () => {
     expect(res).toEqual({ loggedOut: true });
   });
 
-  it('returns id, email, and name for getCurrentUser', async () => {
+  it('returns id, email, name, and avatarUrl for getCurrentUser', async () => {
     const userRepo = {
       findById: vi.fn().mockResolvedValue({
         id: 1,
         email: 'user@gmail.com',
         name: 'User Name',
+        avatar_url: 'https://example.com/avatar.png',
         auth_provider: 'google',
         provider_user_id: 'sub-1',
         created_at: '2026-12-13T00:00:00.000Z',
@@ -147,6 +168,7 @@ describe('AuthService', () => {
       id: 1,
       email: 'user@gmail.com',
       name: 'User Name',
+      avatarUrl: 'https://example.com/avatar.png',
     });
   });
 

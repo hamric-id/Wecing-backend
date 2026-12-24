@@ -1,4 +1,4 @@
-# Wecing Auth REST API — iOS Integration Guide
+# Wecing Auth REST API — Mobile App Integration Guide
 
 This guide explains how the **Wecing App** authenticates users with the **Wecing** backend, stores and refreshes session tokens, and calls protected endpoints.
 
@@ -8,8 +8,8 @@ This guide explains how the **Wecing App** authenticates users with the **Wecing
 
 | Environment | Base URL Example | Notes |
 | :--- | :--- | :--- |
-| **Local Development** | `http://localhost:3000` (or `http://127.0.0.1:3000`) | Update port if `PORT` in `.env` differs |
-| **Production** | `https://ham.ric/api` Must use `https://` |
+| **Local Development** | `http://localhost:3000` (Android Emulator: `http://10.0.2.2:3000`) | Update port if `PORT` in `.env` differs |
+| **Production** | `https://ham.ric/api` | Must use `https://` in production builds |
 
 ### Required Headers
 Send these headers on JSON requests:
@@ -29,12 +29,12 @@ Authorization: Bearer <accessToken>
 
 ## 2. Authentication Flow Overview (Google Sign-In + JWT)
 
-1. The iOS app signs the user in with **Google Sign-In SDK** and obtains a Google `idToken`.
-2. The iOS app sends `POST /api/auth/google` with `{ "idToken": "<google_id_token>" }`.
+1. The mobile app (**iOS** via Google Sign-In SDK / **Android** via Credential Manager) signs the user in with Google and obtains a Google `idToken`.
+2. The app sends `POST /api/auth/google` with `{ "idToken": "<google_id_token>" }`.
 3. The backend verifies the Google token, finds the user by email in MySQL/MariaDB (`users`) or creates a new row if not found, records a hashed refresh token (`refresh_tokens`), and returns an **access token** (`900`s / 15 min) and **refresh token** (30 days, rotated on each refresh), plus user profile data.
-4. The iOS app stores tokens securely in the **iOS Keychain** (never in `UserDefaults`).
-5. For protected API calls, the iOS app attaches `Authorization: Bearer <accessToken>`.
-6. If a protected call returns `401 Unauthorized` due to an expired access token, the iOS app calls `POST /api/auth/refresh` once with the stored `refreshToken` to get a new token pair, saves them to Keychain, and retries the original request. If refresh fails (`401`/`403`), clear Keychain tokens and route to the login screen.
+4. The app stores tokens in secure platform storage — **iOS Keychain** (never `UserDefaults`) or **Android Keystore-backed encrypted storage** (e.g., DataStore + Tink, never plain `SharedPreferences`).
+5. For protected API calls, the app attaches `Authorization: Bearer <accessToken>`.
+6. If a protected call returns `401 Unauthorized` due to an expired access token, the app calls `POST /api/auth/refresh` once with the stored `refreshToken` to get a new token pair, saves both tokens to secure storage, and retries the original request. If refresh fails (`401`/`403`), clear stored tokens and route to the login screen.
 
 ---
 
@@ -77,11 +77,12 @@ Exchange a Google ID token for Wecing backend session tokens.
   "user": {
     "id": 1,
     "email": "user@example.com",
-    "name": "User Name"
+    "name": "User Name",
+    "avatarUrl": "https://example.com/avatar.png"
   }
 }
 ```
-> `user.name` may be `null` if the Google ID token does not include a `name` claim.
+> `user.name` and `user.avatarUrl` may be `null` if the Google ID token does not include `name` or `picture` claims.
 
 **Common Error Responses:**
 * `400 Bad Request` — Missing or invalid `idToken`
@@ -111,7 +112,8 @@ Obtain a new access token and a **rotated** refresh token using a valid refresh 
   "user": {
     "id": 1,
     "email": "user@example.com",
-    "name": "User Name"
+    "name": "User Name",
+    "avatarUrl": "https://example.com/avatar.png"
   }
 }
 ```
@@ -123,7 +125,7 @@ Obtain a new access token and a **rotated** refresh token using a valid refresh 
 ---
 
 ### 3.4 Get Current Authenticated User
-Fetch the signed-in user's latest profile (`id`, `email`, `name`) from the database using the bearer access token.
+Fetch the signed-in user's latest profile (`id`, `email`, `name`, `avatarUrl`) from the database using the bearer access token.
 
 * **Endpoint:** `GET /api/auth/me`
 * **Auth Required:** Yes (`Authorization: Bearer <accessToken>`)
@@ -134,11 +136,12 @@ Fetch the signed-in user's latest profile (`id`, `email`, `name`) from the datab
   "user": {
     "id": 1,
     "email": "user@example.com",
-    "name": "User Name"
+    "name": "User Name",
+    "avatarUrl": "https://example.com/avatar.png"
   }
 }
 ```
-> `user.name` may be `null`. Because this endpoint reads from the database, it reflects profile updates immediately and returns `401` if the user account has been deleted.
+> `user.name` and `user.avatarUrl` may be `null`. Because this endpoint reads from the database, it reflects profile updates immediately and returns `401` if the user account has been deleted.
 
 **Common Error Responses:**
 * `401 Unauthorized` — Missing, invalid, or expired access token, or user account not found
@@ -196,16 +199,16 @@ Example error payload:
 * **Keychain Storage:** Save `accessToken` and `refreshToken` in the iOS Keychain; delete both on logout or refresh failure.
 * **Single-Flight Refresh:** Coalesce concurrent `401` responses so multiple simultaneous requests do not trigger duplicate `/api/auth/refresh` calls at the same time.
 * **HTTPS & App Transport Security:** Use `https://` for production (`hamric.co`). Only allow local HTTP during development if needed, never in release builds.
-* **Session Startup & Caching:** Cache the `user` object (`id`, `email`, `name`) locally for instant UI rendering on reopen. Call `GET /api/auth/me` in the background to refresh it; on `401`, refresh via `POST /api/auth/refresh` (saving **both** the new `accessToken` and rotated `refreshToken`) and retry. Do not log the user out on transient network/offline errors.
-* **JSON Field Names:** All API response keys are already camelCase (`accessToken`, `refreshToken`, `expiresIn`, `loggedOut`, `user.id`, `user.email`, `user.name`).
+* **Session Startup & Caching:** Cache the `user` object (`id`, `email`, `name`, `avatarUrl`) locally for instant UI rendering on reopen. Call `GET /api/auth/me` in the background to refresh it; on `401`, refresh via `POST /api/auth/refresh` (saving **both** the new `accessToken` and rotated `refreshToken`) and retry. Do not log the user out on transient network/offline errors.
+* **JSON Field Names:** All API response keys are already camelCase (`accessToken`, `refreshToken`, `expiresIn`, `loggedOut`, `user.id`, `user.email`, `user.name`, `user.avatarUrl`).
 
 ---
 
 ## 6. Android Implementation Checklist (Kotlin / Jetpack Compose)
 
 * **Secure Token Storage:** Store `accessToken` and `refreshToken` encrypted with Android Keystore (e.g., DataStore + Tink); clear both on logout or refresh failure.
-* **Google Sign-In:** Use **Credential Manager** (`GetGoogleIdOption`) to get the Google `idToken` and send it to `POST /api/auth/google`. Ensure the `profile` scope/info is available so `user.name` is populated (treat `name` as nullable `String?`).
+* **Google Sign-In:** Use **Credential Manager** (`GetGoogleIdOption`) to get the Google `idToken` and send it to `POST /api/auth/google`. Ensure the `profile` scope/info is available so `user.name` and `user.avatarUrl` are populated (treat both as nullable `String?`).
 * **OkHttp Interceptor & Single-Flight Refresh:** Attach `Authorization: Bearer <accessToken>` via an OkHttp `Interceptor`. In an `Authenticator`, guard `POST /api/auth/refresh` with a lock/`synchronized` block so concurrent `401` responses trigger only one refresh call, save **both** the new `accessToken` and rotated `refreshToken`, and retry the failed request once (skip for `/api/auth/google`, `/api/auth/refresh`, and `/api/auth/logout`).
 * **HTTPS & Local Dev:** Use `https://` in production (`hamric.co`). For local HTTP testing from the Android Emulator, use `http://10.0.2.2:3000` and allow cleartext traffic only in a `debug` `network_security_config.xml` — never in release builds.
-* **Session Startup & Caching:** Cache the `user` object (`id`, `email`, `name`) in DataStore or Room so the Home screen renders immediately on reopen. Validate in the background with `GET /api/auth/me` (triggering `/api/auth/refresh` on `401`); do not log the user out on offline/network errors.
-* **JSON Field Names:** All API response keys are already camelCase (`accessToken`, `refreshToken`, `expiresIn`, `loggedOut`, `user.id`, `user.email`, `user.name`).
+* **Session Startup & Caching:** Cache the `user` object (`id`, `email`, `name`, `avatarUrl`) in DataStore or Room so the Home screen renders immediately on reopen. Validate in the background with `GET /api/auth/me` (triggering `/api/auth/refresh` on `401`); do not log the user out on offline/network errors.
+* **JSON Field Names:** All API response keys are already camelCase (`accessToken`, `refreshToken`, `expiresIn`, `loggedOut`, `user.id`, `user.email`, `user.name`, `user.avatarUrl`).
